@@ -9,11 +9,12 @@ export function emptyLedger(): LedgerData {
     accounts: [],
     transactions: [],
     categories: defaultCategories(),
+    records: [],
     settings: { name: '', currency: 'INR', theme: 'light', weekStart: 1, dateFormat: 'short', onboarded: false },
   }
 }
 
-/** Data saved by the earlier browser-only version, if any. Used once to move it into the sheet. */
+/** Data saved by the earlier browser-only version, if any. Used once to move it into the database. */
 export function loadLegacyLocal(): LedgerData | null {
   try {
     const raw = localStorage.getItem(KEY)
@@ -28,7 +29,7 @@ export function clearLegacyLocal() {
 
 /** Validates + fills defaults. Throws on clearly invalid input. */
 export function normalize(input: unknown): LedgerData {
-  if (!input || typeof input !== 'object') throw new Error('Not a Kenledger backup')
+  if (!input || typeof input !== 'object') throw new Error('Not an Owlger backup')
   const d = input as Partial<LedgerData>
   if (!Array.isArray(d.accounts) || !Array.isArray(d.transactions)) throw new Error('Backup is missing accounts or transactions')
   const base = emptyLedger()
@@ -43,7 +44,7 @@ export function normalize(input: unknown): LedgerData {
       .filter((t) => t && t.id && t.accountId && t.date)
       .map((t) => ({ ...t, amount: Math.abs(Number(t.amount)) || 0 })),
     categories: cats,
+    records: (Array.isArray(d.records) ? d.records : []).filter((r) => r && r.id && r.kind),
     settings: { ...base.settings, ...(d.settings ?? {}) },
   }
 }
-
