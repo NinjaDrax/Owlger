@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Wallet, Plus, History, PieChart, CalendarDays, Settings as Cog, ArrowRightLeft } from 'lucide-react'
+import { BookOpen, Wallet, Plus, History, PieChart, CalendarDays, Settings as Cog, ArrowRightLeft, Target } from 'lucide-react'
 import { href, type Route } from '../router'
 import { useLedger, useUi } from '../store/ledgerStore'
 import { SyncBadge } from './SyncBadge'
 
+// The first four also appear in the mobile bar.
 const items = [
   { r: { name: 'home' } as Route, label: 'Overview', short: 'Home', icon: BookOpen },
   { r: { name: 'accounts' } as Route, label: 'Accounts', short: 'Accounts', icon: Wallet },
   { r: { name: 'activity' } as Route, label: 'Transactions', short: 'Activity', icon: History },
   { r: { name: 'analytics' } as Route, label: 'Analytics', short: 'Analytics', icon: PieChart },
+  { r: { name: 'plan' } as Route, label: 'Plan', short: 'Plan', icon: Target },
   { r: { name: 'calendar' } as Route, label: 'Calendar', short: 'Calendar', icon: CalendarDays },
   { r: { name: 'convert' } as Route, label: 'Currency', short: 'Currency', icon: ArrowRightLeft },
 ]
@@ -26,7 +28,7 @@ export function Layout({ route, children }: { route: Route; children: ReactNode 
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line px-5 py-7 lg:flex">
         <a href="#/" className="mb-10 flex items-center gap-2.5 px-2">
           <Logo />
-          <span className="text-[13px] font-bold uppercase tracking-[.22em]">Kenledger</span>
+          <span className="text-[13px] font-bold uppercase tracking-[.22em]">Owlger</span>
         </a>
         <nav aria-label="Main" className="space-y-1">
           {items.map(({ r, label, icon: I }) => (
@@ -67,7 +69,7 @@ export function Layout({ route, children }: { route: Route; children: ReactNode 
 }
 
 function BarItem({ r, short, icon: I, route }: { r: Route; short: string; icon: typeof BookOpen; route: Route }) {
-  const active = isActive(route, r) || (r.name === 'activity' && (route.name === 'calendar' || route.name === 'convert'))
+  const active = isActive(route, r) || (r.name === 'activity' && (route.name === 'calendar' || route.name === 'convert')) || (r.name === 'home' && route.name === 'plan')
   return (
     <a href={href(r)} aria-label={short} aria-current={active ? 'page' : undefined}
       className={`grid h-11 w-11 place-items-center rounded-full transition-colors ${active ? 'bg-white/12 text-nav-ink' : 'text-nav-ink/55 hover:text-nav-ink'}`}>
@@ -83,7 +85,7 @@ export function Logo({ size = 30 }: { size?: number }) {
 /** Page header with optional right-side slot; shows avatar → settings on mobile. */
 export function PageHeader({ title, eyebrow, right, back }: { title: ReactNode; eyebrow?: ReactNode; right?: ReactNode; back?: string }) {
   const { data } = useLedger()
-  const initial = (data.settings.name || 'K').trim()[0]?.toUpperCase()
+  const initial = (data.settings.name || 'O').trim()[0]?.toUpperCase()
   return (
     <header className="mb-6">
       <div className="flex items-start justify-between gap-3">
