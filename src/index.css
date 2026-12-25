@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Design tokens — light (default, from the reference) */
+:root {
+  --bg: #F5F2E9;
+  --card: #FCFBF6;
+  --card-2: #EFEBDF;
+  --ink: #17211D;
+  --muted: #666C66;
+  --faint: #A6AAA3;
+  --line: #E7E4DA;
+  --primary: #174C3B;
+  --primary-ink: #F5F2E9;
+  --deep: #102F27;
+  --pos: #2F6B55;
+  --neg: #A65A40;
+  --neg-soft: #F3E3DA;
+  --pos-soft: #DDE8E0;
+  --primary-text: #174C3B;
+  --nav-ink: #F5F2E9;
+  --shadow: 0 1px 2px rgba(23, 33, 29, .04), 0 8px 24px -12px rgba(23, 33, 29, .10);
+  color-scheme: light;
+}
+
+/* Dark — designed, not inverted: deep forest surfaces, warm ivory ink */
+[data-theme="dark"] {
+  --bg: #0E1A16;
+  --card: #15241F;
+  --card-2: #1C2E28;
+  --ink: #EDEAE0;
+  --muted: #93A097;
+  --faint: #66736B;
+  --line: #243832;
+  --primary: #7FBF9E;
+  --primary-ink: #0E1A16;
+  --deep: #0A1411;
+  --pos: #86C4A2;
+  --neg: #E0977C;
+  --neg-soft: #3A2620;
+  --pos-soft: #1E3A2F;
+  --primary-text: #7FBF9E;
+  --nav-ink: #EDEAE0;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -12px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-deep: var(--deep);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --color-neg-soft: var(--neg-soft);
+  --color-pos-soft: var(--pos-soft);
+  --color-nav-ink: var(--nav-ink);
+  --shadow-soft: var(--shadow);
+}
+
+html, body { background: var(--bg); color: var(--ink); }
+
+/* Accent used as text: some palettes (e.g. marigold, lime) need a deeper shade to stay
+   readable on light cards. Unlayered, so it wins over the Tailwind utility. */
+.text-primary { color: var(--primary-text); }
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-tap-highlight-color: transparent;
+}
+.tnum { font-variant-numeric: tabular-nums; }
+
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 10px; }
+
+.card { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); }
+
+.field {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 16px;
+  color: var(--ink);
+  outline: none;
+}
+.field:focus { border-bottom-color: var(--primary); }
+.field::placeholder { color: var(--faint); }
+
+.select {
+  appearance: none;
+  background: var(--card-2);
+  border-radius: 12px;
+  padding: 9px 32px 9px 12px;
+  font-size: 14px;
+  color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237B817B' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.anim-rise { animation: rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+.anim-fade { animation: fade .2s ease both; }
+.anim-sheet { animation: sheet .32s cubic-bezier(.2, .8, .2, 1) both; }
+@media (min-width: 640px) { .anim-sheet { animation: pop .22s cubic-bezier(.2, .8, .2, 1) both; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+
+/* ---------------- Print ---------------- */
+#print-root { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff !important; color: #111 !important; }
+  #app-root { display: none !important; }
+  #print-root { display: block !important; }
+  .print-avoid { break-inside: avoid; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+}
