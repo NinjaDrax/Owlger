@@ -4,14 +4,17 @@ import { useBaseTransactions, useFx } from '../store/fxStore'
 import { useLedger, useUi } from '../store/ledgerStore'
 import { PageHeader, ScopeSelect } from '../components/Layout'
 import { AccountCard } from '../components/AccountCard'
+import { BudgetBar } from '../components/BudgetBar'
+import { DueRecurring } from '../components/DueRecurring'
 import { TransactionList } from '../components/TransactionList'
 import { Empty, LinkBtn, Money, SectionHead, useAnimatedNumber } from '../components/ui'
 import { greeting, monthName, today } from '../utils/dates'
 import { rangeFor, sortTransactions, summarize, txTouches } from '../services/calculations'
+import { budgetStatus } from '../services/planning'
 import { money } from '../utils/currency'
 
 export function Dashboard() {
-  const { data, balances, activeAccounts, account, sync } = useLedger()
+  const { data, balances, activeAccounts, account } = useLedger()
   const { openTx, openAccount, openPrint, scope } = useUi()
   const { base, totalBase, mixed, unconverted, curOf, openConverter, rates } = useFx()
   const { txs: baseTxs } = useBaseTransactions()
@@ -23,7 +26,8 @@ export function Dashboard() {
 
   const month = rangeFor('month', today(), data.settings.weekStart)
   const sum = summarize(scoped ? data.transactions : baseTxs, month, scope || undefined)
-  const needsScriptUpdate = !sync.conn?.demo && (sync.meta.scriptVersion ?? 1) < 2 && activeAccounts.some((a) => (a.currency || base) !== base)
+  // Budgets always cover every account. The fullest ones come first.
+  const budgets = budgetStatus(baseTxs, data.categories, data.settings.budgets, month).filter((b) => b.limit > 0).sort((a, b) => b.pct - a.pct)
   const recent = sortTransactions(scope ? data.transactions.filter((t) => txTouches(t, scope)) : data.transactions, 'newest')
   const name = data.settings.name.trim()
   const dateLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -35,13 +39,6 @@ export function Dashboard() {
         eyebrow={<>Overview · {dateLabel}</>}
         right={<ScopeSelect />}
       />
-
-      {needsScriptUpdate && (
-        <a href="#/settings" className="mb-5 flex items-center gap-3 rounded-[22px] bg-neg-soft px-4 py-3 text-[13px] text-ink">
-          <span className="flex-1"><b>Update your Google Sheet script</b> so transfers between currencies save correctly. Takes a minute.</span>
-          <span className="text-[12px] font-semibold uppercase tracking-[.08em] text-neg">How →</span>
-        </a>
-      )}
 
       <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
         {/* Balance */}
@@ -95,6 +92,27 @@ export function Dashboard() {
           )}
         </section>
       </div>
+
+      <DueRecurring />
+
+      <SectionHead title="Budgets" action={<LinkBtn href="#/plan">Open plan</LinkBtn>} />
+      {budgets.length ? (
+        <a href="#/plan" className="card block space-y-4 p-5">
+          {budgets.slice(0, 3).map((b) => (
+            <div key={b.category.id}>
+              <div className="mb-1.5 flex justify-between gap-3 text-[14px]">
+                <span className="truncate font-semibold">{b.category.icon} {b.category.name}</span>
+                <span className={`tnum whitespace-nowrap ${b.pct > 100 ? 'font-semibold text-neg' : 'text-muted'}`}>
+                  {b.pct > 100 ? `${money(b.spent - b.limit, base)} over` : `${money(b.limit - b.spent, base)} left`}
+                </span>
+              </div>
+              <BudgetBar pct={b.pct} />
+            </div>
+          ))}
+        </a>
+      ) : (
+        <a href="#/plan" className="card block p-5 text-[14px] text-muted">Set monthly limits and add recurring items like rent or salary.</a>
+      )}
 
       <SectionHead title="My accounts" action={<LinkBtn onClick={() => openAccount()}>+ Add</LinkBtn>} />
       {activeAccounts.length ? (
