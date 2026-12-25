@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Account, Category, LedgerData, Settings, Transaction, TxType } from '../types/ledger'
+import type { Account, Category, LedgerData, Rec, Settings, Transaction, TxType } from '../types/ledger'
 import { clearLegacyLocal, emptyLedger, loadLegacyLocal } from '../services/storage'
 import { coalesce, fetchLedger, goesWithAccount, LedgerError, loadConnection, replaceAllOp, saveConnection, sendOps, type Conn, type Op, type RemoteMeta } from '../services/db'
 import { demoLedger } from '../services/demo'
@@ -51,6 +51,11 @@ interface LedgerApi {
   restoreTransaction: (t: Transaction) => void
   addCategory: (c: Omit<Category, 'id' | 'custom'>) => Category
   deleteCategory: (id: string) => void
+  /** Adds or updates a planning record (recurring items). */
+  saveRecord: (r: Rec) => void
+  deleteRecord: (id: string) => void
+  backupNow: () => Promise<void>
+  restoreBackup: (id: string) => Promise<void>
   updateSettings: (patch: Partial<Settings>) => void
   replaceAll: (d: LedgerData) => void
   clearAll: () => void
@@ -179,6 +184,17 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
 
   const api: LedgerApi = useMemo(() => {
     const d = () => ref.current
+
+    /** Runs something on the server right away, then reloads. Unsaved edits go first. */
+    const runNow = async (op: Op) => {
+      const conn = syncRef.current.conn
+      if (!conn || conn.demo) return
+      await flush()
+      if (queue.current.length || busy.current) throw new LedgerError('Some changes aren’t saved yet. Wait for “Saved”, then try again.')
+      await sendOps(conn, [op])
+      await load(conn, { quiet: true })
+    }
+
     return {
       data,
       balances: bal,
@@ -261,13 +277,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         enqueue({ op: 'restoreAccount', id: acc.id }, ...(wasDefault ? [defaultAccountOp(acc.id)] : []))
         setSync((s) => ({ ...s, meta: { ...s.meta, deletedAccounts: s.meta.deletedAccounts?.filter((a) => a.id !== acc.id) } }))
       },
-      restoreDeleted: async (id) => {
-        const conn = syncRef.current.conn
-        if (!conn || conn.demo) return
-        await sendOps(conn, [{ op: 'restoreAccount', id }])
-        await flush()
-        await load(conn, { quiet: true })
-      },
+      restoreDeleted: (id) => runNow({ op: 'restoreAccount', id }),
       addTransaction: (t) => {
         const tx: Transaction = { ...t, id: uid(), createdAt: new Date().toISOString() }
         setLedger({ ...d(), transactions: [...d().transactions, tx] })
@@ -309,6 +319,19 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         })
         enqueue({ op: 'deleteCategory', id })
       },
+      saveRecord: (r) => {
+        const cur = d()
+        const exists = cur.records.some((x) => x.id === r.id)
+        setLedger({ ...cur, records: exists ? cur.records.map((x) => (x.id === r.id ? r : x)) : [...cur.records, r] })
+        enqueue({ op: 'upsertRecord', data: r })
+      },
+      deleteRecord: (id) => {
+        const cur = d()
+        setLedger({ ...cur, records: cur.records.filter((r) => r.id !== id) })
+        enqueue({ op: 'deleteRecord', id })
+      },
+      backupNow: () => runNow({ op: 'backupNow' }),
+      restoreBackup: (id) => runNow({ op: 'restoreBackup', id }),
       updateSettings: (patch) => {
         setLedger({ ...d(), settings: { ...d().settings, ...patch } })
         enqueue({ op: 'settings', data: patch })
