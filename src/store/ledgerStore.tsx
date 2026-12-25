@@ -1,15 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Account, Category, LedgerData, Settings, Transaction, TxType } from '../types/ledger'
 import { clearLegacyLocal, emptyLedger, loadLegacyLocal } from '../services/storage'
-import { coalesce, fetchLedger, loadConnection, replaceAllOp, saveConnection, sendOps, SheetError, toWire, type Conn, type Op, type RemoteMeta } from '../services/sheets'
+import { coalesce, fetchLedger, goesWithAccount, LedgerError, loadConnection, replaceAllOp, saveConnection, sendOps, type Conn, type Op, type RemoteMeta } from '../services/db'
 import { demoLedger } from '../services/demo'
 import { balances as calcBalances } from '../services/calculations'
 import { uid } from '../utils/id'
 
 /* ------------------------------------------------------------------ */
-/* Ledger data — the Google Sheet is the source of truth.               */
+/* Ledger data — MongoDB is the source of truth.                        */
 /* Changes apply instantly on screen, then queue up and sync to the     */
-/* sheet in small batches. Nothing from the ledger is kept in browser.  */
+/* database in small batches. No ledger data is kept in the browser.    */
 /* ------------------------------------------------------------------ */
 
 export type Status = 'none' | 'loading' | 'ready' | 'error'
@@ -25,6 +25,9 @@ export interface SyncState {
   migrated?: number
 }
 
+/** What deleteAccount removed, so Undo can put it back. */
+export interface AccountSnapshot { account: Account; transactions: Transaction[]; wasDefault: boolean }
+
 interface LedgerApi {
   data: LedgerData
   balances: Record<string, number>
@@ -37,7 +40,11 @@ interface LedgerApi {
   retrySync: () => void
   addAccount: (a: Omit<Account, 'id' | 'createdAt'>) => Account
   updateAccount: (id: string, patch: Partial<Account>) => void
-  deleteAccount: (id: string) => void
+  archiveAccount: (id: string, archived: boolean) => void
+  deleteAccount: (id: string) => AccountSnapshot | undefined
+  restoreAccount: (s: AccountSnapshot) => void
+  /** Brings back an account deleted earlier, on any device. */
+  restoreDeleted: (id: string) => Promise<void>
   addTransaction: (t: Omit<Transaction, 'id' | 'createdAt'>) => Transaction
   updateTransaction: (id: string, patch: Partial<Transaction>) => void
   deleteTransaction: (id: string) => Transaction | undefined
@@ -52,6 +59,9 @@ interface LedgerApi {
 }
 
 const LedgerCtx = createContext<LedgerApi | null>(null)
+
+/** Settings patch for the default account. null (not undefined) survives JSON. */
+const defaultAccountOp = (id?: string) => ({ op: 'settings', data: { defaultAccountId: id ?? null } }) as unknown as Op
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<LedgerData>(() => emptyLedger())
@@ -84,7 +94,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       retryDelay.current = 3000
       setSync((s) => ({ ...s, saving: false, syncError: undefined, pending: queue.current.length, lastSynced: Date.now() }))
     } catch (e) {
-      const msg = e instanceof SheetError && e.message !== 'offline' ? e.message : 'Offline — changes will be saved when you reconnect.'
+      const msg = e instanceof LedgerError && e.message !== 'offline' ? e.message : 'Offline — changes will be saved when you reconnect.'
       setSync((s) => ({ ...s, saving: false, syncError: msg, pending: queue.current.length }))
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(() => { void flush() }, retryDelay.current)
@@ -114,7 +124,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     try {
       const { data: remote, meta, empty } = await fetchLedger(conn)
       if (opts.quiet && (queue.current.length || busy.current)) return // don't clobber unsaved edits
-      // First connection from a browser that used the old local-only version: move that data into the sheet.
+      // First connection from a browser that used the old local-only version: move that data over.
       const legacy = empty ? loadLegacyLocal() : null
       if (legacy) {
         const moved = { ...legacy, settings: { ...legacy.settings, onboarded: true } }
@@ -128,8 +138,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       setLedger(remote)
       setSync((s) => ({ ...s, conn, status: 'ready', meta, lastSynced: Date.now(), syncError: undefined }))
     } catch (e) {
-      if (opts.quiet) { setSync((s) => ({ ...s, syncError: 'Couldn’t check the sheet for updates.' })); return }
-      setSync((s) => ({ ...s, conn, status: 'error', loadError: e instanceof Error ? e.message : 'Couldn’t load your sheet.' }))
+      if (opts.quiet) { setSync((s) => ({ ...s, syncError: 'Couldn’t check the database for updates.' })); return }
+      setSync((s) => ({ ...s, conn, status: 'error', loadError: e instanceof Error ? e.message : 'Couldn’t load your ledger.' }))
     }
   }, [flush])
 
@@ -145,10 +155,15 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       if (s.status === 'ready' && s.conn && !s.conn.demo && document.visibilityState === 'visible') void load(s.conn, { quiet: true })
     }
     const onVis = () => { if (document.visibilityState === 'visible') tick() }
+    const onOnline = () => { void flush() }
     document.addEventListener('visibilitychange', onVis)
-    window.addEventListener('online', () => void flush())
+    window.addEventListener('online', onOnline)
     const iv = window.setInterval(tick, 60000)
-    return () => { document.removeEventListener('visibilitychange', onVis); window.clearInterval(iv) }
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('online', onOnline)
+      window.clearInterval(iv)
+    }
   }, [load, flush])
 
   // Warn before closing with unsaved changes.
@@ -172,7 +187,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       sync,
       connect: async (c) => {
         if (!c.demo) {
-          await fetchLedger(c) // throws a readable error if the link or secret is wrong
+          await fetchLedger(c) // throws a readable error if the secret is wrong
           saveConnection(c)
         }
         queue.current = []
@@ -191,7 +206,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         const cur = d()
         const settings = cur.settings.defaultAccountId ? cur.settings : { ...cur.settings, defaultAccountId: acc.id }
         setLedger({ ...cur, accounts: [...cur.accounts, acc], settings })
-        enqueue({ op: 'upsertAccount', data: acc }, ...(settings !== cur.settings ? [{ op: 'settings', data: { defaultAccountId: acc.id } } as Op] : []))
+        enqueue({ op: 'upsertAccount', data: acc }, ...(settings !== cur.settings ? [defaultAccountOp(acc.id)] : []))
         return acc
       },
       updateAccount: (id, patch) => {
@@ -201,32 +216,70 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         const acc = accounts.find((a) => a.id === id)
         if (acc) enqueue({ op: 'upsertAccount', data: acc })
       },
+      archiveAccount: (id, archived) => {
+        const cur = d()
+        const accounts = cur.accounts.map((a) => (a.id === id ? { ...a, archived: archived || undefined } : a))
+        const acc = accounts.find((a) => a.id === id)
+        if (!acc) return
+        // An archived account can't stay the default.
+        const moveDefault = archived && cur.settings.defaultAccountId === id
+        const fallback = accounts.find((a) => !a.archived)?.id
+        setLedger({ ...cur, accounts, settings: moveDefault ? { ...cur.settings, defaultAccountId: fallback } : cur.settings })
+        enqueue({ op: 'upsertAccount', data: acc }, ...(moveDefault ? [defaultAccountOp(fallback)] : []))
+      },
       deleteAccount: (id) => {
         const cur = d()
-        const fallback = cur.accounts.find((a) => a.id !== id)?.id
-        const settings = cur.settings.defaultAccountId === id ? { ...cur.settings, defaultAccountId: fallback } : cur.settings
+        const acc = cur.accounts.find((a) => a.id === id)
+        if (!acc) return undefined
+        const removed = cur.transactions.filter((t) => goesWithAccount(t, id, cur.accounts))
+        const gone = new Set(removed.map((t) => t.id))
+        const wasDefault = cur.settings.defaultAccountId === id
+        const fallback = cur.accounts.find((a) => a.id !== id && !a.archived)?.id
         setLedger({
           ...cur,
           accounts: cur.accounts.filter((a) => a.id !== id),
-          transactions: cur.transactions.filter((t) => t.accountId !== id && t.toAccountId !== id),
-          settings,
+          transactions: cur.transactions.filter((t) => !gone.has(t.id)),
+          settings: wasDefault ? { ...cur.settings, defaultAccountId: fallback } : cur.settings,
         })
-        enqueue({ op: 'deleteAccount', id }, ...(settings !== cur.settings ? [{ op: 'settings', data: { defaultAccountId: fallback ?? null } } as unknown as Op] : []))
+        enqueue({ op: 'deleteAccount', id }, ...(wasDefault ? [defaultAccountOp(fallback)] : []))
+        if (!syncRef.current.conn?.demo) {
+          const entry = { id, name: acc.name, icon: acc.icon, deletedAt: new Date().toISOString(), count: removed.length }
+          setSync((s) => ({ ...s, meta: { ...s.meta, deletedAccounts: [entry, ...(s.meta.deletedAccounts ?? [])] } }))
+        }
+        return { account: acc, transactions: removed, wasDefault }
+      },
+      restoreAccount: ({ account: acc, transactions, wasDefault }) => {
+        const cur = d()
+        if (cur.accounts.some((a) => a.id === acc.id)) return
+        const have = new Set(cur.transactions.map((t) => t.id))
+        setLedger({
+          ...cur,
+          accounts: [...cur.accounts, acc],
+          transactions: [...cur.transactions, ...transactions.filter((t) => !have.has(t.id))],
+          settings: wasDefault ? { ...cur.settings, defaultAccountId: acc.id } : cur.settings,
+        })
+        enqueue({ op: 'restoreAccount', id: acc.id }, ...(wasDefault ? [defaultAccountOp(acc.id)] : []))
+        setSync((s) => ({ ...s, meta: { ...s.meta, deletedAccounts: s.meta.deletedAccounts?.filter((a) => a.id !== acc.id) } }))
+      },
+      restoreDeleted: async (id) => {
+        const conn = syncRef.current.conn
+        if (!conn || conn.demo) return
+        await sendOps(conn, [{ op: 'restoreAccount', id }])
+        await flush()
+        await load(conn, { quiet: true })
       },
       addTransaction: (t) => {
         const tx: Transaction = { ...t, id: uid(), createdAt: new Date().toISOString() }
-        const next = { ...d(), transactions: [...d().transactions, tx] }
-        setLedger(next)
-        enqueue({ op: 'upsertTx', data: toWire(tx, next) })
+        setLedger({ ...d(), transactions: [...d().transactions, tx] })
+        enqueue({ op: 'upsertTx', data: tx })
         return tx
       },
       updateTransaction: (id, patch) => {
         const cur = d()
         const transactions = cur.transactions.map((t) => (t.id === id ? { ...t, ...patch } : t))
-        const next = { ...cur, transactions }
-        setLedger(next)
+        setLedger({ ...cur, transactions })
         const tx = transactions.find((t) => t.id === id)
-        if (tx) enqueue({ op: 'upsertTx', data: toWire(tx, next) })
+        if (tx) enqueue({ op: 'upsertTx', data: tx })
       },
       deleteTransaction: (id) => {
         const cur = d()
@@ -238,9 +291,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       restoreTransaction: (t) => {
         const cur = d()
         if (cur.transactions.some((x) => x.id === t.id)) return
-        const next = { ...cur, transactions: [...cur.transactions, t] }
-        setLedger(next)
-        enqueue({ op: 'upsertTx', data: toWire(t, next) })
+        setLedger({ ...cur, transactions: [...cur.transactions, t] })
+        enqueue({ op: 'upsertTx', data: t })
       },
       addCategory: (c) => {
         const cat: Category = { ...c, id: `custom.${uid().slice(0, 8)}`, custom: true }
@@ -295,6 +347,9 @@ interface UiApi {
   viewTx: Transaction | null
   openViewTx: (t: Transaction) => void
   closeViewTx: () => void
+  scanOpen: boolean
+  openScan: () => void
+  closeScan: () => void
   print: PrintPreset | null
   openPrint: (p?: PrintPreset) => void
   closePrint: () => void
@@ -312,6 +367,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [txSheet, setTxSheet] = useState<TxSheetState | null>(null)
   const [accountSheet, setAccountSheet] = useState<{ account?: Account } | null>(null)
   const [viewTx, setViewTx] = useState<Transaction | null>(null)
+  const [scanOpen, setScanOpen] = useState(false)
   const [print, setPrint] = useState<PrintPreset | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   // Remember the chosen account on this device until the user picks another.
@@ -325,13 +381,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const notify = useCallback((message: string, action?: Toast['action']) => {
     window.clearTimeout(timer.current)
     setToast({ id: Date.now(), message, action })
-    timer.current = window.setTimeout(() => setToast(null), action ? 6000 : 3000)
+    timer.current = window.setTimeout(() => setToast(null), action ? 8000 : 3000)
   }, [])
 
   const api: UiApi = {
     txSheet, openTx: setTxSheet, closeTx: () => setTxSheet(null),
     accountSheet, openAccount: (account) => setAccountSheet({ account }), closeAccount: () => setAccountSheet(null),
     viewTx, openViewTx: setViewTx, closeViewTx: () => setViewTx(null),
+    scanOpen, openScan: () => setScanOpen(true), closeScan: () => setScanOpen(false),
     print, openPrint: (p) => setPrint(p ?? {}), closePrint: () => setPrint(null),
     toast, notify, dismissToast: () => setToast(null),
     scope, setScope,
