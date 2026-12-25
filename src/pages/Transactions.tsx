@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Search, SlidersHorizontal, Printer, Download, X, Receipt } from 'lucide-react'
+import { Search, SlidersHorizontal, Printer, Download, X, Receipt, ScanLine } from 'lucide-react'
 import { useLedger, useUi } from '../store/ledgerStore'
 import { ViewTabs } from '../components/ViewTabs'
 import { PageHeader } from '../components/Layout'
@@ -17,7 +17,7 @@ type When = 'all' | 'week' | 'month' | 'year' | 'custom'
 
 export function Transactions() {
   const { data, activeAccounts } = useLedger()
-  const { scope, setScope, openPrint, openTx } = useUi()
+  const { scope, setScope, openPrint, openTx, openScan } = useUi()
   const { curOf, toBase, base } = useFx()
   // Totals: in the filtered account's currency, or the main currency (converted at today's rate).
   const cur = scope ? curOf(scope) : base
@@ -55,6 +55,7 @@ export function Transactions() {
       <PageHeader title="Activity" eyebrow={`${txs.length} ${txs.length === 1 ? 'transaction' : 'transactions'}`}
         right={
           <>
+            <Button size="sm" onClick={openScan} className="whitespace-nowrap"><ScanLine size={15} /> Scan bill</Button>
             <button onClick={() => exportCSV(data, txs)} aria-label="Export filtered as CSV" className="grid h-10 w-10 place-items-center rounded-full bg-card-2 hover:brightness-95"><Download size={16} /></button>
             <button onClick={() => openPrint({ accountId: scope || undefined, period: when === 'week' || when === 'month' ? when : range ? 'custom' : 'month', from: range?.from, to: range?.to })}
               aria-label="Print" className="grid h-10 w-10 place-items-center rounded-full bg-card-2 hover:brightness-95"><Printer size={16} /></button>
