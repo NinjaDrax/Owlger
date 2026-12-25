@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Pencil, Trash2, ArrowLeftRight } from 'lucide-react'
 import { useLedger, useUi } from '../store/ledgerStore'
 import { Bubble, Button, Confirm, Money, Sheet } from './ui'
+import { BillView } from './BillView'
 import { longDate } from '../utils/dates'
 import { money } from '../utils/currency'
 import { useFx } from '../store/fxStore'
@@ -25,10 +26,10 @@ export function TransactionDetail() {
   const rows: [string, string][] = [
     ['Date', longDate(tx.date)],
     tx.type === 'transfer'
-      ? ['From', account(tx.accountId)?.name ?? '—']
+      ? ['From', account(tx.accountId)?.name ?? 'Deleted account']
       : ['Account', account(tx.accountId)?.name ?? '—'],
     tx.type === 'transfer'
-      ? ['To', account(tx.toAccountId)?.name ?? '—']
+      ? ['To', account(tx.toAccountId)?.name ?? 'Deleted account']
       : ['Category', cat ? (parent ? `${parent.name} · ${cat.name}` : cat.name) : 'Uncategorized'],
   ]
   if (tx.type === 'transfer' && tx.toAccountId && toCur !== cur) {
@@ -62,11 +63,12 @@ export function TransactionDetail() {
             </div>
           ))}
         </dl>
+        {tx.bill && <BillView tx={tx} bill={tx.bill} />}
       </Sheet>
       <Confirm
         open={confirm}
         title={`Delete ${tx.type}?`}
-        body={<><span className="block font-semibold text-ink">{tx.description}</span>{money(tx.amount, cur)} · {longDate(tx.date)}</>}
+        body={<><span className="block font-semibold text-ink">{tx.description}</span>{money(tx.amount, cur)} · {longDate(tx.date)}{tx.bill ? ' · includes its bill' : ''}</>}
         confirmLabel="Delete"
         onCancel={() => setConfirm(false)}
         onConfirm={() => {
