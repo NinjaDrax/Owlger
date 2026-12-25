@@ -16,6 +16,23 @@ export interface Account {
   archived?: boolean
 }
 
+export interface BillItem {
+  name: string
+  qty: number
+  price: number // per unit
+  amount: number // line total
+}
+
+/** An itemised shop bill. Stored inside the expense it belongs to. */
+export interface Bill {
+  shop: string
+  items: BillItem[]
+  tax: number
+  discount: number
+  total: number
+  currency: string
+}
+
 /**
  * Single source of truth. Balances and analytics are always derived from these.
  * Transfers are stored as one record: accountId = from, toAccountId = to.
@@ -32,6 +49,7 @@ export interface Transaction {
   date: string // YYYY-MM-DD in local time
   notes?: string
   createdAt: string
+  bill?: Bill
 }
 
 export interface Category {
