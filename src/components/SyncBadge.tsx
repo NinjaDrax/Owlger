@@ -1,7 +1,7 @@
 import { Check, CloudOff, Loader2, FlaskConical } from 'lucide-react'
 import { useLedger } from '../store/ledgerStore'
 
-/** Small status pill: Saved to sheet / Saving… / Offline. */
+/** Small status pill: Saved / Saving… / Offline. */
 export function SyncBadge({ className = '' }: { className?: string }) {
   const { sync, retrySync } = useLedger()
   if (sync.conn?.demo) {
@@ -17,5 +17,5 @@ export function SyncBadge({ className = '' }: { className?: string }) {
   if (sync.pending || sync.saving) {
     return <span role="status" className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-card-2 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-muted ${className}`}><Loader2 size={13} className="animate-spin" /> Saving</span>
   }
-  return <span role="status" className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-pos ${className}`}><Check size={13} /> Saved to sheet</span>
+  return <span role="status" className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-pos ${className}`}><Check size={13} /> Saved</span>
 }
