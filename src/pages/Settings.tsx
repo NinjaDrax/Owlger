@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Download, Upload, FileSpreadsheet, Trash2, Sparkles, Plus, X, ShieldCheck, Smartphone, RefreshCw, Unlink, ExternalLink, Link2, ArrowRightLeft } from 'lucide-react'
+import { Download, Upload, FileSpreadsheet, Trash2, Sparkles, Plus, X, ShieldCheck, Smartphone, RefreshCw, Unlink, Link2, ArrowRightLeft, Loader2 } from 'lucide-react'
 import { SyncBadge } from '../components/SyncBadge'
 import { PalettePicker } from '../components/PalettePicker'
 import { useLedger, useUi } from '../store/ledgerStore'
@@ -7,38 +7,39 @@ import { PageHeader } from '../components/Layout'
 import { Button, Confirm, Segmented, Bubble } from '../components/ui'
 import { exportBackup, exportCSV } from '../services/export'
 import { readBackupFile } from '../services/import'
+import { oldSheet, readOldSheet } from '../services/db'
 import { demoLedger } from '../services/demo'
 import { CURRENCIES } from '../utils/constants'
 import type { LedgerData, Theme } from '../types/ledger'
 import { APP_VERSION, BUILD_TIME, COMMIT, checkForUpdate, useAppUpdate, useInstallPrompt } from '../pwa'
-import scriptSource from '../../google-apps-script/Code.gs?raw'
 
-const SCRIPT_VERSION = Number(/const VERSION = (\d+)/.exec(scriptSource)?.[1] ?? 1)
-
-/** Shown when the sheet runs an older copy of the Apps Script. */
-function ScriptUpdate() {
-  const [copied, setCopied] = useState(false)
+/** One-time copy from the old Google Sheet. The Sheet is only read. */
+function SheetImport({ onLoaded }: { onLoaded: (d: LedgerData) => void }) {
+  const [url, setUrl] = useState(() => oldSheet().url)
+  const [token, setToken] = useState(() => oldSheet().token)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   return (
-    <div className="bg-neg-soft/60 px-4 py-4 text-[13px] leading-relaxed">
-      <p className="text-[15px] font-semibold text-ink">Update your sheet script</p>
-      <p className="mt-1 text-muted">A newer script adds currency columns and saves transfers between currencies. Your data stays as it is.</p>
-      <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted [&_b]:text-ink">
-        <li>Copy the new script, open your sheet → <b>Extensions → Apps Script</b>, replace everything and paste.</li>
-        <li>Put your own secret back on the <b>SECRET</b> line, then Save.</li>
-        <li><b>Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy</b>. The URL stays the same.</li>
-        <li>Come back here and tap <b>Refresh now</b>.</li>
-      </ol>
-      <Button size="sm" className="mt-3" onClick={async () => {
-        try { await navigator.clipboard.writeText(scriptSource); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { /* noop */ }
-      }}>{copied ? 'Copied' : 'Copy new script'}</Button>
-    </div>
+    <form className="space-y-3 px-4 py-4" onSubmit={async (e) => {
+      e.preventDefault()
+      setBusy(true); setError('')
+      try { onLoaded(await readOldSheet(url, token)) }
+      catch (err) { setError(err instanceof Error ? err.message : 'Couldn’t read the sheet.') }
+      finally { setBusy(false) }
+    }}>
+      <p className="text-[13px] text-muted">Copies your accounts, transactions, categories and settings. The Sheet isn’t changed.</p>
+      <label className="block"><span className="eyebrow">Web app URL</span><input className="field text-[14px]" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://script.google.com/macros/s/…/exec" autoComplete="off" spellCheck={false} /></label>
+      <label className="block"><span className="eyebrow">Old secret phrase</span><input type="password" className="field text-[14px]" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></label>
+      {error && <p role="alert" className="text-[13px] text-neg">{error}</p>}
+      <Button size="sm" type="submit" disabled={busy}>{busy && <Loader2 size={14} className="animate-spin" />} Read sheet</Button>
+    </form>
   )
 }
 
 const CAT_ICONS = ['🐾', '👶', '💄', '🏡', '📚', '🧘', '🍺', '🚗', '🎨', '🛠️', '💼', '🎓', '🧾', '📌']
 
 export function Settings() {
-  const { data, updateSettings, activeAccounts, replaceAll, clearAll, addCategory, deleteCategory, sync, refresh, disconnect } = useLedger()
+  const { data, updateSettings, activeAccounts, replaceAll, clearAll, addCategory, deleteCategory, sync, refresh, disconnect, restoreDeleted } = useLedger()
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const demo = !!sync.conn?.demo
@@ -48,11 +49,14 @@ export function Settings() {
   const [pending, setPending] = useState<LedgerData | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
   const [confirmDemo, setConfirmDemo] = useState(false)
+  const [showSheet, setShowSheet] = useState(() => !data.accounts.length && !!oldSheet().url)
+  const [restoring, setRestoring] = useState('')
   const [catName, setCatName] = useState('')
   const [catIcon, setCatIcon] = useState(CAT_ICONS[0])
   const [catType, setCatType] = useState<'expense' | 'income'>('expense')
   const install = useInstallPrompt()
   const custom = data.categories.filter((c) => c.custom)
+  const deleted = sync.meta.deletedAccounts ?? []
 
   async function onFile(f?: File) {
     if (!f) return
@@ -61,36 +65,52 @@ export function Settings() {
     finally { if (fileRef.current) fileRef.current.value = '' }
   }
 
+  async function restore(id: string, name: string) {
+    setRestoring(id)
+    try { await restoreDeleted(id); notify(`${name} restored`) }
+    catch { notify('Couldn’t restore it. Check your connection.') }
+    finally { setRestoring('') }
+  }
+
   return (
     <>
       <PageHeader title="Settings" eyebrow={`Kenledger · Version ${APP_VERSION}`} />
 
-      <Group title="Google Sheet">
+      <Group title="Database">
         {demo ? (
-          <Action icon={<Link2 size={18} />} title="Connect a Google Sheet" body="You're in demo mode — nothing is being saved" onClick={disconnect} />
+          <Action icon={<Link2 size={18} />} title="Connect your database" body="You're in demo mode — nothing is being saved" onClick={disconnect} />
         ) : (
           <>
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
               <div className="min-w-0">
-                <p className="truncate text-[15px] font-semibold">{sync.meta.spreadsheetName ?? 'Connected sheet'}</p>
+                <p className="truncate text-[15px] font-semibold">MongoDB{sync.meta.database ? ` · ${sync.meta.database}` : ''}</p>
                 <p className="text-[12px] text-muted">{sync.lastSynced ? `Last synced ${new Date(sync.lastSynced).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Connected'}</p>
               </div>
               <SyncBadge />
             </div>
             {sync.syncError && <p className="px-4 py-3 text-[13px] text-neg">{sync.syncError}</p>}
-            {(sync.meta.scriptVersion ?? 1) < SCRIPT_VERSION && <ScriptUpdate />}
-            {sync.meta.spreadsheetUrl && (
-              <a href={sync.meta.spreadsheetUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-card-2/50">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-card-2 text-primary"><ExternalLink size={18} /></span>
-                <span><span className="block text-[15px] font-semibold">Open in Google Sheets</span><span className="text-[13px] text-muted">See every transaction in the Transactions tab</span></span>
-              </a>
-            )}
             <Action icon={<RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} />} title="Refresh now" body="Pull changes made on your other devices"
-              onClick={async () => { setRefreshing(true); await refresh(); setRefreshing(false); notify('Up to date') }} />
-            <Action icon={<Unlink size={18} />} title="Disconnect this device" body="Your sheet and data stay untouched" onClick={() => setConfirmDisconnect(true)} />
+              onClick={async () => { setRefreshing(true); await refresh(); setRefreshing(false) }} />
+            <Action icon={<FileSpreadsheet size={18} />} title="Import from Google Sheet" body="Move your old ledger into MongoDB" onClick={() => setShowSheet((v) => !v)} />
+            {showSheet && <SheetImport onLoaded={setPending} />}
+            <Action icon={<Unlink size={18} />} title="Disconnect this device" body="Your database stays untouched" onClick={() => setConfirmDisconnect(true)} />
           </>
         )}
       </Group>
+
+      {deleted.length > 0 && (
+        <Group title="Deleted accounts">
+          {deleted.map((a) => (
+            <div key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-semibold">{a.icon} {a.name}</p>
+                <p className="text-[12px] text-muted">{a.count} {a.count === 1 ? 'transaction' : 'transactions'} · deleted {new Date(a.deletedAt).toLocaleDateString()}</p>
+              </div>
+              <Button size="sm" variant="soft" disabled={!!restoring} onClick={() => void restore(a.id, a.name)}>{restoring === a.id ? 'Restoring…' : 'Restore'}</Button>
+            </div>
+          ))}
+        </Group>
+      )}
 
       <Group title="Profile">
         <Row label="Your name">
@@ -175,12 +195,12 @@ export function Settings() {
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
         <Action icon={<FileSpreadsheet size={18} />} title="Export CSV" body="Open in Google Sheets or Excel" onClick={() => { exportCSV(data); notify('CSV downloaded') }} disabled={!data.transactions.length} />
         {demo && <Action icon={<Sparkles size={18} />} title="Reset Demo Data" body="Start the demo over" onClick={() => setConfirmDemo(true)} />}
-        <Action icon={<Trash2 size={18} />} title="Clear All Data" body={demo ? "Empty the demo ledger" : "Delete every account and transaction from your sheet"} onClick={() => setConfirmClear(true)} danger />
+        <Action icon={<Trash2 size={18} />} title="Clear All Data" body={demo ? 'Empty the demo ledger' : 'Delete every account and transaction from your database'} onClick={() => setConfirmClear(true)} danger />
       </Group>
 
       <div className="mt-5 flex gap-3 rounded-[22px] bg-pos-soft p-4 text-[13px] leading-relaxed text-ink">
         <ShieldCheck size={20} className="shrink-0 text-pos" />
-        <p>{demo ? 'Demo mode: changes live only in this tab and disappear when you close it.' : 'Your ledger lives only in your own Google Sheet — this browser just remembers which sheet to open. Connect any other device with the same Web app URL and secret.'}</p>
+        <p>{demo ? 'Demo mode: changes live only in this tab and disappear when you close it.' : 'Your ledger lives in your own MongoDB database. This browser only remembers your secret phrase. Connect another device with the same phrase.'}</p>
       </div>
 
       <AppVersion />
@@ -188,23 +208,23 @@ export function Settings() {
       {install.canInstall && (
         <button onClick={install.prompt} className="card mt-3 flex w-full items-center gap-3 p-4 text-left hover:brightness-[.99]">
           <Bubble size={40}><Smartphone size={18} className="text-primary" /></Bubble>
-          <span className="flex-1"><span className="block text-[15px] font-semibold">Install Kenledger</span><span className="text-[13px] text-muted">Add to your home screen · works offline</span></span>
+          <span className="flex-1"><span className="block text-[15px] font-semibold">Install Kenledger</span><span className="text-[13px] text-muted">Add to your home screen</span></span>
         </button>
       )}
 
       <p className="mt-8 text-center text-[12px] text-faint">Kenledger {APP_VERSION} · {data.transactions.length} transactions · {data.accounts.length} accounts</p>
 
-      <Confirm open={!!pending} title="Restore backup?" danger={false}
-        body={pending && <>This replaces everything in your ledger with <b className="text-ink">{pending.accounts.length} accounts</b> and <b className="text-ink">{pending.transactions.length} transactions</b> from the backup.</>}
-        confirmLabel="Restore" onCancel={() => setPending(null)}
-        onConfirm={() => { replaceAll({ ...pending!, settings: { ...pending!.settings, onboarded: true } }); setPending(null); notify('Backup restored') }} />
+      <Confirm open={!!pending} title="Replace your ledger?" danger={false}
+        body={pending && <>This replaces everything in your database, including deleted accounts, with <b className="text-ink">{pending.accounts.length} accounts</b> and <b className="text-ink">{pending.transactions.length} transactions</b>.</>}
+        confirmLabel="Replace" onCancel={() => setPending(null)}
+        onConfirm={() => { replaceAll({ ...pending!, settings: { ...pending!.settings, onboarded: true } }); setPending(null); setShowSheet(false); notify('Imported. Wait for “Saved” before closing.') }} />
       <Confirm open={confirmDisconnect} title="Disconnect this device?" danger={false}
-        body="Kenledger will forget the sheet link on this browser. Your Google Sheet and all its data stay as they are, and you can reconnect any time."
+        body="Kenledger will forget the secret phrase on this browser. Your database stays as it is, and you can reconnect any time."
         confirmLabel="Disconnect" onCancel={() => setConfirmDisconnect(false)} onConfirm={() => { setConfirmDisconnect(false); disconnect() }} />
-      <Confirm open={confirmClear} title="Delete all data?" body="This cannot be undone unless you have a backup." confirmLabel="Delete Everything"
+      <Confirm open={confirmClear} title="Delete all data?" body="This also erases deleted accounts. It cannot be undone unless you have a backup." confirmLabel="Delete Everything"
         onCancel={() => setConfirmClear(false)} onConfirm={() => { clearAll(); setConfirmClear(false); window.location.hash = '#/' }} />
       <Confirm open={confirmDemo} title="Reset demo data?" danger={false}
-        body='Loads three sample accounts and two months of transactions again.'
+        body='Loads the sample accounts and two months of transactions again.'
         confirmLabel="Load Demo" onCancel={() => setConfirmDemo(false)}
         onConfirm={() => { replaceAll(demoLedger(s.name || 'Julian')); setConfirmDemo(false); notify('Demo data loaded'); window.location.hash = '#/' }} />
     </>
