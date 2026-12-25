@@ -8,6 +8,7 @@ import { AccountDetails } from './pages/AccountDetails'
 import { Transactions } from './pages/Transactions'
 import { Analytics } from './pages/Analytics'
 import { Calendar } from './pages/Calendar'
+import { Plan } from './pages/Plan'
 import { Settings } from './pages/Settings'
 import { Onboarding } from './pages/Onboarding'
 import { Converter } from './pages/Converter'
@@ -17,6 +18,7 @@ import { TransactionForm } from './components/TransactionForm'
 import { TransactionDetail } from './components/TransactionDetail'
 import { AccountForm } from './components/AccountForm'
 import { PrintDialog } from './components/PrintReport'
+import { Backups } from './components/Backups'
 import { Toaster } from './components/Toaster'
 import { UpdateBanner } from './components/UpdateBanner'
 import { applyTokens, findPalette } from './theme/palettes'
@@ -46,7 +48,7 @@ function useShortcuts() {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (t.closest('input,textarea,select,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return
+      if (t.closest('input,textarea,select,[contenteditable],[role="dialog"]') || e.metaKey || e.ctrlKey || e.altKey) return
       if (txSheet || accountSheet || print || viewTx || scanOpen) return
       if (e.key === 'n' || e.key === '+') { e.preventDefault(); openTx({ type: 'expense' }) }
     }
@@ -69,7 +71,7 @@ function Shell() {
   if (sync.status === 'none') return <Connect />
   if (sync.status === 'loading') return <Loading />
   if (sync.status === 'error') return <LoadError />
-  // Settings stays reachable before onboarding, so old data can be imported first.
+  // Settings stays reachable before onboarding, so a backup can be restored first.
   if (!data.settings.onboarded && route.name !== 'settings') return <><Onboarding /><Toaster /></>
 
   let page
@@ -79,7 +81,8 @@ function Shell() {
     case 'activity': page = <Transactions />; break
     case 'analytics': page = <Analytics />; break
     case 'calendar': page = <Calendar />; break
-    case 'settings': page = <Settings />; break
+    case 'plan': page = <Plan />; break
+    case 'settings': page = <><Settings /><Backups /></>; break
     case 'convert': page = <Converter />; break
     default: page = <Dashboard />
   }
