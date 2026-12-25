@@ -7,6 +7,7 @@ export type Route =
   | { name: 'activity' }
   | { name: 'analytics' }
   | { name: 'calendar' }
+  | { name: 'plan' }
   | { name: 'settings' }
   | { name: 'convert' }
 
@@ -17,6 +18,7 @@ function parse(hash: string): Route {
     case 'activity': return { name: 'activity' }
     case 'analytics': return { name: 'analytics' }
     case 'calendar': return { name: 'calendar' }
+    case 'plan': return { name: 'plan' }
     case 'settings': return { name: 'settings' }
     case 'convert': return { name: 'convert' }
     default: return { name: 'home' }
