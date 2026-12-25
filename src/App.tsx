@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { LedgerProvider, UiProvider, useLedger, useUi } from './store/ledgerStore'
 import { useRoute } from './router'
 import { Layout } from './components/Layout'
@@ -21,6 +21,9 @@ import { Toaster } from './components/Toaster'
 import { UpdateBanner } from './components/UpdateBanner'
 import { applyTokens, findPalette } from './theme/palettes'
 
+// Loaded only when someone scans a bill.
+const BillScanner = lazy(() => import('./components/BillScanner'))
+
 function useTheme() {
   const { data } = useLedger()
   const { theme, palette: paletteId, customPalettes } = data.settings
@@ -39,34 +42,35 @@ function useTheme() {
 
 /** Keyboard shortcut: "n" (or "+") opens a new expense from anywhere. */
 function useShortcuts() {
-  const { openTx, txSheet, accountSheet, print, viewTx } = useUi()
+  const { openTx, txSheet, accountSheet, print, viewTx, scanOpen } = useUi()
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (t.closest('input,textarea,select,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return
-      if (txSheet || accountSheet || print || viewTx) return
+      if (txSheet || accountSheet || print || viewTx || scanOpen) return
       if (e.key === 'n' || e.key === '+') { e.preventDefault(); openTx({ type: 'expense' }) }
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [openTx, txSheet, accountSheet, print, viewTx])
+  }, [openTx, txSheet, accountSheet, print, viewTx, scanOpen])
 }
 
 function Shell() {
   const { data, account, sync } = useLedger()
-  const { scope, setScope } = useUi()
+  const { scope, setScope, scanOpen } = useUi()
   const route = useRoute()
   useTheme()
   useShortcuts()
 
   // Drop a stale account filter (e.g. after deleting the account).
-  // Only once the sheet has loaded, so a saved choice isn't dropped while accounts are still loading.
+  // Only once the ledger has loaded, so a saved choice isn't dropped while accounts are still loading.
   useEffect(() => { if (sync.status === 'ready' && scope && !account(scope)) setScope('') }, [sync.status, scope, account, setScope])
 
   if (sync.status === 'none') return <Connect />
   if (sync.status === 'loading') return <Loading />
   if (sync.status === 'error') return <LoadError />
-  if (!data.settings.onboarded) return <><Onboarding /><Toaster /></>
+  // Settings stays reachable before onboarding, so old data can be imported first.
+  if (!data.settings.onboarded && route.name !== 'settings') return <><Onboarding /><Toaster /></>
 
   let page
   switch (route.name) {
@@ -89,6 +93,7 @@ function Shell() {
       <TransactionForm />
       <TransactionDetail />
       <AccountForm />
+      {scanOpen && <Suspense fallback={null}><BillScanner /></Suspense>}
       <PrintDialog />
       <Toaster />
     </>
