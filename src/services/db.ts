@@ -1,4 +1,4 @@
-import type { Account, Category, LedgerData, Settings, Transaction } from '../types/ledger'
+import type { Account, Category, LedgerData, Rec, Settings, Transaction } from '../types/ledger'
 import { defaultCategories } from '../utils/constants'
 import { emptyLedger, normalize } from './storage'
 
@@ -34,15 +34,19 @@ export type Op =
   | { op: 'deleteTx'; id: string }
   | { op: 'upsertCategory'; data: Category }
   | { op: 'deleteCategory'; id: string }
+  | { op: 'upsertRecord'; data: Rec }
+  | { op: 'deleteRecord'; id: string }
   | { op: 'settings'; data: Partial<Settings> }
-  | { op: 'replaceAll'; data: { accounts: Account[]; transactions: Transaction[]; categories: Category[]; settings: Settings } }
+  | { op: 'backupNow' }
+  | { op: 'restoreBackup'; id: string }
+  | { op: 'replaceAll'; data: { accounts: Account[]; transactions: Transaction[]; categories: Category[]; records: Rec[]; settings: Settings } }
 
 export interface DeletedAccount { id: string; name: string; icon: string; deletedAt: string; count: number }
+export interface BackupInfo { id: string; kind: string; createdAt: string; accounts: number; transactions: number }
 export interface RemoteMeta {
   database?: string
   deletedAccounts?: DeletedAccount[]
-  /** Left over from the Google Sheet version; keeps the old "update your script" notice hidden. */
-  scriptVersion?: number
+  backups?: BackupInfo[]
 }
 
 export class LedgerError extends Error {}
@@ -65,17 +69,18 @@ export async function fetchLedger(c: Connection): Promise<{ data: LedgerData; me
   try { res = await fetch(ENDPOINT, { headers: auth(c), cache: 'no-store' }) }
   catch { throw new LedgerError('Couldn’t reach the database. Check your internet connection.') }
   const j = await parse(res) as unknown as {
-    accounts: Account[]; transactions: Transaction[]; categories: Category[]; settings: Partial<Settings>
+    accounts: Account[]; transactions: Transaction[]; categories: Category[]; records?: Rec[]; settings: Partial<Settings>
   } & RemoteMeta
   const base = emptyLedger()
   return {
     empty: !j.accounts.length && !j.transactions.length && !Object.keys(j.settings).length,
-    meta: { database: j.database, deletedAccounts: j.deletedAccounts ?? [], scriptVersion: 2 },
+    meta: { database: j.database, deletedAccounts: j.deletedAccounts ?? [], backups: j.backups ?? [] },
     data: {
       version: 1,
       accounts: j.accounts.map((a) => ({ ...a, startingBalance: Number(a.startingBalance) || 0 })),
       transactions: j.transactions.map((t) => ({ ...t, description: t.description ?? '', createdAt: t.createdAt ?? '', amount: Math.abs(Number(t.amount)) || 0 })),
       categories: [...defaultCategories(), ...j.categories.map((x) => ({ ...x, custom: true }))],
+      records: j.records ?? [],
       settings: { ...base.settings, ...j.settings },
     },
   }
@@ -90,7 +95,7 @@ export async function sendOps(c: Connection, ops: Op[]) {
 }
 
 export function replaceAllOp(d: LedgerData): Op {
-  return { op: 'replaceAll', data: { accounts: d.accounts, transactions: d.transactions, categories: d.categories.filter((c) => c.custom), settings: d.settings } }
+  return { op: 'replaceAll', data: { accounts: d.accounts, transactions: d.transactions, categories: d.categories.filter((c) => c.custom), records: d.records, settings: d.settings } }
 }
 
 /** Merge queued ops: consecutive settings patches become one. */
@@ -136,7 +141,7 @@ export async function readOldSheet(url: string, token: string): Promise<LedgerDa
   try { text = await (await fetch(u.toString(), { redirect: 'follow' })).text() }
   catch { throw new LedgerError('Couldn’t reach Google. Check your connection.') }
   let j: { ok?: boolean; error?: string; categories?: Category[] }
-  try { j = JSON.parse(text) } catch { throw new LedgerError('That link didn’t return Kenledger data.') }
+  try { j = JSON.parse(text) } catch { throw new LedgerError('That link didn’t return ledger data.') }
   if (!j.ok) throw new LedgerError(j.error || 'The sheet refused the request.')
   return normalize({ ...j, categories: (j.categories ?? []).map((c) => ({ ...c, custom: true })) })
 }
