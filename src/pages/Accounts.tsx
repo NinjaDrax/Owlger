@@ -3,12 +3,13 @@ import { useFx } from '../store/fxStore'
 import { useLedger, useUi } from '../store/ledgerStore'
 import { PageHeader } from '../components/Layout'
 import { AccountCard } from '../components/AccountCard'
-import { Button, Empty, Money } from '../components/ui'
+import { Button, Empty, Money, SectionHead } from '../components/ui'
 
 export function Accounts() {
-  const { activeAccounts, balances } = useLedger()
+  const { data, activeAccounts, balances } = useLedger()
   const { openAccount } = useUi()
   const { base: cur, toBase, totalBase: total, mixed, openConverter } = useFx()
+  const archived = data.accounts.filter((a) => a.archived)
   // Everything in the main currency at today's rate.
   const inBase = activeAccounts.map((a) => toBase(balances[a.id] ?? 0, a.currency || cur) ?? 0)
   const assets = inBase.filter((v) => v >= 0).reduce((s, v) => s + v, 0)
@@ -44,6 +45,16 @@ export function Accounts() {
       ) : (
         <Empty icon={<Wallet />} title="Create your first account" body="Add a bank account, cash wallet, or anything else you use."
           action={<Button onClick={() => openAccount()}><Plus size={16} /> Add Account</Button>} />
+      )}
+
+      {archived.length > 0 && (
+        <>
+          <SectionHead title={`Archived · ${archived.length}`} />
+          <p className="-mt-1 mb-3 px-1 text-[12px] text-muted">Not counted in your totals. Open one to bring it back.</p>
+          <div className="grid gap-3 opacity-70 sm:grid-cols-2">
+            {archived.map((a) => <AccountCard key={a.id} account={a} />)}
+          </div>
+        </>
       )}
     </>
   )
