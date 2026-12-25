@@ -62,6 +62,25 @@ export interface Category {
   custom?: boolean
 }
 
+/** Something that repeats. It becomes a transaction only when confirmed. */
+export interface Recurring {
+  id: string
+  kind: 'recurring'
+  type: 'expense' | 'income'
+  description: string
+  amount: number
+  accountId: string
+  categoryId?: string
+  every: 'week' | 'month' | 'year'
+  nextDate: string // YYYY-MM-DD
+  day: number // original day of the month, so the 31st survives short months
+  paused?: boolean
+  createdAt: string
+}
+
+/** Planning records, told apart by `kind`. */
+export type Rec = Recurring
+
 export interface Settings {
   name: string
   /** Main currency: totals, analytics and reports are shown in this. */
@@ -76,6 +95,8 @@ export interface Settings {
   customPalettes?: CustomPalette[]
   /** Your account icon choices (emoji). Unset = the built-in set. */
   accountIcons?: string[]
+  /** Monthly limit per main category id, in the main currency. */
+  budgets?: Record<string, number>
 }
 
 export interface LedgerData {
@@ -83,5 +104,6 @@ export interface LedgerData {
   accounts: Account[]
   transactions: Transaction[]
   categories: Category[]
+  records: Rec[]
   settings: Settings
 }
