@@ -82,4 +82,3 @@ Changes show instantly and are sent to the sheet in small batches; a "Saved to s
 Daily mid-market rates come from the free [fawazahmed0/currency-api](https://github.com/fawazahmed0/exchange-api) (with [open.er-api.com](https://www.exchangerate-api.com/docs/free) as a fallback). No API key needed. Only these public rates are cached in the browser, never your ledger.
 
 If you change `Code.gs` later, use **Deploy → Manage deployments → Edit → New version** so the URL stays the same.
-
