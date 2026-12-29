@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link2, Loader2 } from 'lucide-react'
+import { Library, Link2, Loader2 } from 'lucide-react'
 import { useLedger } from '../store/ledgerStore'
 import { Logo } from '../components/Layout'
 import { Button } from '../components/ui'
@@ -50,6 +50,10 @@ export function Connect() {
           {busy ? <><Loader2 size={18} className="animate-spin" /> Connecting…</> : <><Link2 size={18} /> Connect</>}
         </Button>
       </form>
+
+      <a href="#/picks" className="mt-4 inline-flex h-14 items-center justify-center gap-2 rounded-full bg-card-2 px-6 text-[15px] font-semibold text-ink">
+        <Library size={18} /> Browse comic picks
+      </a>
 
       <div className="mt-6 text-center">
         <button onClick={() => void connect({ demo: true })} className="text-[13px] font-semibold text-primary underline underline-offset-4">
