@@ -10,7 +10,6 @@ export type Route =
   | { name: 'plan' }
   | { name: 'settings' }
   | { name: 'convert' }
-  | { name: 'picks' }
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
@@ -22,7 +21,6 @@ function parse(hash: string): Route {
     case 'plan': return { name: 'plan' }
     case 'settings': return { name: 'settings' }
     case 'convert': return { name: 'convert' }
-    case 'picks': return { name: 'picks' }
     default: return { name: 'home' }
   }
 }
