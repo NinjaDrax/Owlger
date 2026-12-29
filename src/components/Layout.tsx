@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Wallet, Plus, History, PieChart, CalendarDays, Settings as Cog, ArrowRightLeft, Target } from 'lucide-react'
+import { BookOpen, Wallet, Plus, History, PieChart, CalendarDays, Settings as Cog, ArrowRightLeft, Target, Library } from 'lucide-react'
 import { href, type Route } from '../router'
 import { useLedger, useUi } from '../store/ledgerStore'
 import { SyncBadge } from './SyncBadge'
@@ -13,6 +13,7 @@ const items = [
   { r: { name: 'plan' } as Route, label: 'Plan', short: 'Plan', icon: Target },
   { r: { name: 'calendar' } as Route, label: 'Calendar', short: 'Calendar', icon: CalendarDays },
   { r: { name: 'convert' } as Route, label: 'Currency', short: 'Currency', icon: ArrowRightLeft },
+  { r: { name: 'picks' } as Route, label: 'Comic picks', short: 'Picks', icon: Library },
 ]
 
 const isActive = (route: Route, target: Route) =>
@@ -82,7 +83,7 @@ export function Logo({ size = 30 }: { size?: number }) {
   return <img src="/logo.png" width={size} height={size} alt="" aria-hidden draggable={false} className="shrink-0 select-none object-contain" />
 }
 
-/** Page header with optional right-side slot; shows avatar → settings on mobile. */
+/** Page header with optional right-side slot; shows comic picks and avatar → settings on mobile. */
 export function PageHeader({ title, eyebrow, right, back }: { title: ReactNode; eyebrow?: ReactNode; right?: ReactNode; back?: string }) {
   const { data } = useLedger()
   const initial = (data.settings.name || 'O').trim()[0]?.toUpperCase()
@@ -102,6 +103,9 @@ export function PageHeader({ title, eyebrow, right, back }: { title: ReactNode; 
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <div className="hidden items-center gap-2 sm:flex"><SyncBadge className="lg:hidden" />{right}</div>
+          <a href="#/picks" aria-label="Comic picks" className="grid h-10 w-10 place-items-center rounded-full bg-card-2 text-ink lg:hidden">
+            <Library size={18} strokeWidth={1.8} />
+          </a>
           <a href="#/settings" aria-label="Settings" className="grid h-10 w-10 place-items-center rounded-full bg-primary text-[15px] font-semibold text-primary-ink lg:hidden">
             {initial}
           </a>
