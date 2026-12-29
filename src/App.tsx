@@ -12,6 +12,7 @@ import { Plan } from './pages/Plan'
 import { Settings } from './pages/Settings'
 import { Onboarding } from './pages/Onboarding'
 import { Converter } from './pages/Converter'
+import { Picks } from './pages/Picks'
 import { FxProvider } from './store/fxStore'
 import { Connect, Loading, LoadError } from './pages/Connect'
 import { TransactionForm } from './components/TransactionForm'
@@ -68,8 +69,16 @@ function Shell() {
   // Only once the ledger has loaded, so a saved choice isn't dropped while accounts are still loading.
   useEffect(() => { if (sync.status === 'ready' && scope && !account(scope)) setScope('') }, [sync.status, scope, account, setScope])
 
-  if (sync.status === 'none') return <Connect />
   if (sync.status === 'loading') return <Loading />
+  // Comic picks are public, so they open without a secret phrase.
+  if (route.name === 'picks' && (sync.status === 'none' || sync.status === 'error' || !data.settings.onboarded)) {
+    return (
+      <main id="main" className="mx-auto min-h-dvh w-full max-w-5xl px-5 pb-16 pt-6 sm:px-8 lg:pt-10">
+        <Picks guest />
+      </main>
+    )
+  }
+  if (sync.status === 'none') return <Connect />
   if (sync.status === 'error') return <LoadError />
   // Settings stays reachable before onboarding, so a backup can be restored first.
   if (!data.settings.onboarded && route.name !== 'settings') return <><Onboarding /><Toaster /></>
@@ -84,6 +93,7 @@ function Shell() {
     case 'plan': page = <Plan />; break
     case 'settings': page = <><Settings /><Backups /></>; break
     case 'convert': page = <Converter />; break
+    case 'picks': page = <Picks />; break
     default: page = <Dashboard />
   }
 
