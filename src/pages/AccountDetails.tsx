@@ -24,6 +24,7 @@ export function AccountDetails({ id }: { id: string }) {
     return <Empty icon={<Receipt />} title="Account not found" body="It may have been deleted. Settings lists deleted accounts you can restore." action={<Button onClick={() => navigate({ name: 'accounts' })}>Back to accounts</Button>} />
   }
   const cur = acc.currency || data.settings.currency
+  const person = acc.type === 'person'
   const txs = sortTransactions(data.transactions.filter((t) => txTouches(t, id)), 'newest')
   const month = rangeFor('month', today(), data.settings.weekStart)
   const monthChange = txs.filter((t) => t.date >= month.from && t.date <= month.to).reduce((s, t) => s + effectOn(t, id), 0)
@@ -58,8 +59,8 @@ export function AccountDetails({ id }: { id: string }) {
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
       <section className="card flex flex-col items-center px-6 py-8 text-center">
         <Bubble size={64} color={acc.color}>{acc.icon}</Bubble>
-        <p className="eyebrow mt-5">Current balance</p>
-        <Money value={animated} currency={cur} className={`mt-2 text-[48px] font-medium leading-none tracking-[-0.03em] sm:text-[56px] ${bal < 0 ? 'text-neg' : ''}`} fracClass="text-[.45em] text-muted font-normal" />
+        <p className="eyebrow mt-5">{!person ? 'Current balance' : bal > 0 ? 'Owes you' : bal < 0 ? 'You owe' : 'Settled up'}</p>
+        <Money value={person ? Math.abs(animated) : animated} currency={cur} className={`mt-2 text-[48px] font-medium leading-none tracking-[-0.03em] sm:text-[56px] ${bal < 0 ? 'text-neg' : ''}`} fracClass="text-[.45em] text-muted font-normal" />
         <div className="mt-6 grid w-full max-w-sm grid-cols-2 divide-x divide-line rounded-2xl bg-card-2/60 py-3">
           <div><p className="eyebrow">Started with</p><Money value={acc.startingBalance} currency={cur} className="mt-1 block text-[16px] font-semibold" fracClass="text-[.7em] text-muted" /></div>
           <div><p className="eyebrow">This month</p><Money value={monthChange} sign currency={cur} className={`mt-1 block text-[16px] font-semibold ${monthChange < 0 ? 'text-neg' : monthChange > 0 ? 'text-pos' : ''}`} fracClass="text-[.7em] opacity-60" /></div>
@@ -68,8 +69,8 @@ export function AccountDetails({ id }: { id: string }) {
           <Button className="mt-6 w-full max-w-sm" onClick={() => { archiveAccount(id, false); notify(`${acc.name} is active again`) }}><ArchiveRestore size={16} /> Bring back</Button>
         ) : (
           <div className="mt-6 flex w-full max-w-sm gap-2">
-            <Button className="flex-1" onClick={() => openTx({ type: 'expense', accountId: id })}><Plus size={16} /> Expense</Button>
-            <Button variant="soft" className="flex-1" onClick={() => openTx({ type: 'income', accountId: id })}>Income</Button>
+            <Button className="flex-1" onClick={() => openTx({ type: 'expense', accountId: id })}><Plus size={16} /> {!person ? 'Expense' : bal < 0 ? 'Pay back' : 'Lend'}</Button>
+            <Button variant="soft" className="flex-1" onClick={() => openTx({ type: 'income', accountId: id })}>{!person ? 'Income' : bal > 0 ? 'Got repaid' : 'Borrow'}</Button>
           </div>
         )}
       </section>
@@ -80,8 +81,8 @@ export function AccountDetails({ id }: { id: string }) {
         <button onClick={() => exportCSV(data, txs)} className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.12em] text-primary"><Download size={13} /> CSV</button>
       ) : undefined} />
       {txs.length ? <TransactionList txs={txs} scopeAccountId={id} /> :
-        <Empty icon={<Receipt />} title="No transactions yet" body="Record your first expense for this account."
-          action={acc.archived ? undefined : <Button onClick={() => openTx({ type: 'expense', accountId: id })}>+ Add Expense</Button>} />}
+        <Empty icon={<Receipt />} title="No transactions yet" body={person ? 'Record money you lend or borrow.' : 'Record your first expense for this account.'}
+          action={acc.archived ? undefined : <Button onClick={() => openTx({ type: 'expense', accountId: id })}>{!person ? '+ Add Expense' : bal < 0 ? 'Pay back' : 'Lend'}</Button>} />}
 
       <div className="mt-10 text-center">
         <button onClick={() => setConfirm(true)} className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-neg hover:bg-neg-soft">

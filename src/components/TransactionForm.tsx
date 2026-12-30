@@ -36,12 +36,19 @@ export function TransactionForm() {
   useEffect(() => {
     if (!txSheet) return
     const t = txSheet.tx
-    const fallback = txSheet.accountId || scope || data.settings.defaultAccountId || activeAccounts[0]?.id || ''
-    setType(t?.type ?? txSheet.type)
+    // Opened from a person's page: "expense" means money to them, "income" means money from them.
+    const own = activeAccounts.filter((a) => a.type !== 'person')
+    const person = activeAccounts.find((a) => a.id === txSheet.accountId && a.type === 'person')?.id ?? ''
+    const giving = !!person && txSheet.type === 'expense'
+    const ownId = (!person && txSheet.accountId)
+      || [scope, data.settings.defaultAccountId].find((x) => own.some((a) => a.id === x))
+      || own[0]?.id || ''
+    const otherId = (own.find((a) => a.id !== ownId) ?? activeAccounts.find((a) => a.id !== ownId))?.id ?? ''
+    setType(t?.type ?? (person ? 'transfer' : txSheet.type))
     setDescription(t?.description ?? '')
     setAmount(t ? String(t.amount) : '')
-    setAccountId(t?.accountId ?? fallback)
-    setToAccountId(t?.toAccountId ?? activeAccounts.find((a) => a.id !== fallback)?.id ?? '')
+    setAccountId(t?.accountId ?? (person && !giving ? person : ownId))
+    setToAccountId(t?.toAccountId ?? (giving ? person : person ? ownId : otherId))
     setCategoryId(t?.categoryId)
     setDate(t?.date ?? txSheet.date ?? today()) // always the live device date, never hard-coded
     setNotes(t?.notes ?? '')
@@ -78,7 +85,12 @@ export function TransactionForm() {
 
   const approxBase = type !== 'transfer' && cur !== base && Number.isFinite(typed) ? convert(typed, cur, base) : null
 
-  const title = editing ? `Edit ${type}` : type === 'expense' ? 'Add Expense' : type === 'income' ? 'Add Income' : 'Transfer'
+  const toAcc = type === 'transfer' ? account(toAccountId) : undefined
+  const fromAcc = type === 'transfer' ? account(accountId) : undefined
+  const personTo = toAcc?.type === 'person' ? toAcc.name : ''
+  const personFrom = fromAcc?.type === 'person' ? fromAcc.name : ''
+
+  const title = editing ? `Edit ${type}` : type === 'expense' ? 'Add Expense' : type === 'income' ? 'Add Income' : personTo ? `Give to ${personTo}` : personFrom ? `Receive from ${personFrom}` : 'Transfer'
 
   function save() {
     const n = parseAmount(amount)
@@ -90,7 +102,7 @@ export function TransactionForm() {
     }
     const recv = crossCurrency ? parseAmount(toAmount) : undefined
     if (crossCurrency && (!recv || recv <= 0)) { setError(`Enter how much ${account(toAccountId)?.name ?? 'the other account'} receives in ${toCur}.`); return }
-    const desc = description.trim() || (type === 'transfer' ? `Transfer to ${account(toAccountId)?.name ?? ''}` : cat?.name ?? (type === 'income' ? 'Income' : 'Expense'))
+    const desc = description.trim() || (personTo ? `Given to ${personTo}` : personFrom ? `Received from ${personFrom}` : type === 'transfer' ? `Transfer to ${account(toAccountId)?.name ?? ''}` : cat?.name ?? (type === 'income' ? 'Income' : 'Expense'))
     const payload = {
       type, amount: n, accountId, date,
       description: desc,

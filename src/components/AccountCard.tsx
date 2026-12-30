@@ -13,11 +13,14 @@ export function AccountCard({ account, compact }: { account: Account; compact?: 
   const bal = balances[account.id] ?? 0
   const cur = account.currency || base
   const inBase = cur !== base ? toBase(bal, cur) : bal
-  const type = ACCOUNT_TYPES.find((t) => t.value === account.type)?.label
+  const person = account.type === 'person'
+  const type = person
+    ? (bal > 0 ? 'Owes you' : bal < 0 ? 'You owe' : 'Settled up')
+    : ACCOUNT_TYPES.find((t) => t.value === account.type)?.label
   const count = data.transactions.filter((t) => t.accountId === account.id || t.toAccountId === account.id).length
   const start = account.startingBalance
   // For a visual "remaining" bar: current vs starting (credit cards read inversely, so skip).
-  const pct = account.type !== 'credit' && start > 0 ? Math.max(0, Math.min(100, (bal / start) * 100)) : null
+  const pct = account.type !== 'credit' && !person && start > 0 ? Math.max(0, Math.min(100, (bal / start) * 100)) : null
 
   return (
     <a href={href({ name: 'account', id: account.id })} className="card group block p-4 transition-transform hover:-translate-y-0.5 anim-rise">
@@ -30,10 +33,10 @@ export function AccountCard({ account, compact }: { account: Account; compact?: 
           </p>
         </div>
         <div className="text-right">
-          <Money value={bal} currency={cur} className={`text-[18px] font-semibold ${bal < 0 ? 'text-neg' : ''}`} fracClass="text-[.7em] text-muted font-medium" />
+          <Money value={person ? Math.abs(bal) : bal} currency={cur} className={`text-[18px] font-semibold ${bal < 0 ? 'text-neg' : ''}`} fracClass="text-[.7em] text-muted font-medium" />
           {cur !== base && (
             <span className="tnum block text-[11px] font-medium text-muted">
-              {inBase == null ? cur : `≈ ${money(inBase, base)}`}
+              {inBase == null ? cur : `≈ ${money(person ? Math.abs(inBase) : inBase, base)}`}
             </span>
           )}
         </div>

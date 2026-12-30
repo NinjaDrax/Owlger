@@ -7,6 +7,7 @@ export const ACCOUNT_TYPES: { value: AccountType; label: string; icon: string }[
   { value: 'credit', label: 'Credit Card', icon: '💳' },
   { value: 'wallet', label: 'Wallet', icon: '👛' },
   { value: 'other', label: 'Other', icon: '📒' },
+  { value: 'person', label: 'Person', icon: '👤' },
 ]
 
 export const ACCOUNT_ICONS = ['🏦', '🏛️', '💵', '💳', '👛', '📱', '💰', '🪙', '📒', '🏠', '✈️', '🎯']

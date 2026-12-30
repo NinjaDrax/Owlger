@@ -57,8 +57,8 @@ export function AccountForm() {
       <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3">
         <div className="card space-y-4 p-5">
           <div>
-            <label className="eyebrow" htmlFor="acc-name">Account name</label>
-            <input id="acc-name" data-autofocus className="field text-[17px]" placeholder="HDFC Savings" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+            <label className="eyebrow" htmlFor="acc-name">{type === 'person' ? 'Name' : 'Account name'}</label>
+            <input id="acc-name" data-autofocus className="field text-[17px]" placeholder={type === 'person' ? 'Rahul' : 'HDFC Savings'} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
           </div>
           <div>
             <label className="eyebrow" htmlFor="acc-cur">Currency</label>
@@ -70,7 +70,7 @@ export function AccountForm() {
             )}
           </div>
           <div>
-            <label className="eyebrow" htmlFor="acc-start">{type === 'credit' ? 'Amount currently owed' : 'Starting balance'}</label>
+            <label className="eyebrow" htmlFor="acc-start">{type === 'credit' ? 'Amount currently owed' : type === 'person' ? 'Already owes you' : 'Starting balance'}</label>
             <div className="flex items-baseline gap-2 border-b border-line focus-within:border-primary">
               <span className="text-xl text-muted">{currencyMeta(cur).symbol}</span>
               <input id="acc-start" inputMode="decimal" className="tnum w-full bg-transparent py-2 text-[28px] font-medium outline-none placeholder:text-faint" placeholder="0"

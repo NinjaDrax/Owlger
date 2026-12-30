@@ -1,6 +1,6 @@
 import type { CustomPalette } from '../theme/palettes'
 
-export type AccountType = 'cash' | 'bank' | 'savings' | 'credit' | 'wallet' | 'other'
+export type AccountType = 'cash' | 'bank' | 'savings' | 'credit' | 'wallet' | 'other' | 'person'
 export type TxType = 'expense' | 'income' | 'transfer'
 export type Theme = 'system' | 'light' | 'dark'
 
