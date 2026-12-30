@@ -14,8 +14,8 @@ function download(filename: string, content: string, mime: string) {
 }
 
 export function exportBackup(data: LedgerData) {
-  const payload = { ...data, exportedAt: new Date().toISOString(), app: 'Kenledger' }
-  download(`kenledger-backup-${today()}.json`, JSON.stringify(payload, null, 2), 'application/json')
+  const payload = { ...data, exportedAt: new Date().toISOString(), app: 'Owlger' }
+  download(`owlger-backup-${today()}.json`, JSON.stringify(payload, null, 2), 'application/json')
 }
 
 const csvCell = (v: string | number | undefined) => {
@@ -53,5 +53,5 @@ export function transactionsToCSV(data: LedgerData, txs: Transaction[] = data.tr
 }
 
 export function exportCSV(data: LedgerData, txs?: Transaction[]) {
-  download(`kenledger-transactions-${today()}.csv`, transactionsToCSV(data, txs), 'text/csv;charset=utf-8')
+  download(`owlger-transactions-${today()}.csv`, transactionsToCSV(data, txs), 'text/csv;charset=utf-8')
 }

@@ -185,7 +185,7 @@ export const DEFAULT_PALETTE = 'kenledger'
 
 export const BUILT_IN: Palette[] = [
   {
-    id: 'kenledger', name: 'Kenledger', chart: [],
+    id: 'kenledger', name: 'Owlger', chart: [],
     light: { bg: '#F5F2E9', card: '#FCFBF6', card2: '#EFEBDF', ink: '#17211D', muted: '#666C66', faint: '#A6AAA3', line: '#E7E4DA', primary: '#174C3B', primaryInk: '#F5F2E9', primaryText: '#174C3B', deep: '#102F27', navInk: '#F5F2E9', pos: '#2F6B55', neg: '#A65A40', negSoft: '#F3E3DA', posSoft: '#DDE8E0' },
     dark: { bg: '#0E1A16', card: '#15241F', card2: '#1C2E28', ink: '#EDEAE0', muted: '#93A097', faint: '#66736B', line: '#243832', primary: '#7FBF9E', primaryInk: '#0E1A16', primaryText: '#7FBF9E', deep: '#0A1411', navInk: '#EDEAE0', pos: '#86C4A2', neg: '#E0977C', negSoft: '#3A2620', posSoft: '#1E3A2F' },
   },

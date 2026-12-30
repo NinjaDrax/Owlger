@@ -28,7 +28,7 @@ export function Connect() {
         <Logo size={44} />
         <div>
           <p className="eyebrow">Welcome to</p>
-          <h1 className="text-[26px] font-semibold tracking-tight">Kenledger</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight">Owlger</h1>
         </div>
       </div>
       <p className="mt-5 text-[15px] leading-relaxed text-muted">

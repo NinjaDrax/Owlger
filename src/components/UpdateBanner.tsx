@@ -4,7 +4,7 @@ import { useAppUpdate } from '../pwa'
 import { useLedger } from '../store/ledgerStore'
 
 /**
- * Shown whenever a newer Kenledger is live. Nothing installs behind your back:
+ * Shown whenever a newer Owlger is live. Nothing installs behind your back:
  * tap Update and it saves any pending changes to the sheet first, then reloads.
  */
 export function UpdateBanner() {
@@ -44,7 +44,7 @@ export function UpdateBanner() {
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-semibold">New version available</p>
           {note && !blocked && <p className="truncate text-[12px] text-nav-ink/90">What’s new: {note}</p>}
-          <p className="text-[12px] text-nav-ink/70">{blocked ? 'Some changes aren’t saved to your sheet yet. Reconnect, then tap Update again.' : unsaved ? 'Your changes will save first.' : 'Tap update to get the latest Kenledger.'}</p>
+          <p className="text-[12px] text-nav-ink/70">{blocked ? 'Some changes aren’t saved to your sheet yet. Reconnect, then tap Update again.' : unsaved ? 'Your changes will save first.' : 'Tap update to get the latest Owlger.'}</p>
         </div>
         <button onClick={update} disabled={busy}
           className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-nav-ink px-4 text-[13px] font-semibold text-deep disabled:opacity-70">

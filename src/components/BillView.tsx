@@ -57,7 +57,7 @@ function BillDocument({ tx, bill }: { tx: Transaction; bill: Bill }) {
   return (
     <div style={{ fontFamily: 'Inter, system-ui, sans-serif', color: '#17211D', fontSize: 12, lineHeight: 1.45 }}>
       <div style={{ borderBottom: '2px solid #174C3B', paddingBottom: 12 }}>
-        <div style={{ letterSpacing: '.28em', fontWeight: 700, fontSize: 11, color: '#174C3B' }}>KENLEDGER</div>
+        <div style={{ letterSpacing: '.28em', fontWeight: 700, fontSize: 11, color: '#174C3B' }}>OWLGER</div>
         <div style={{ fontSize: 22, fontWeight: 600, marginTop: 6 }}>{bill.shop}</div>
         <div style={{ color: '#6B716B' }}>{longDate(tx.date)}</div>
       </div>

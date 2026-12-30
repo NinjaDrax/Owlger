@@ -30,7 +30,7 @@ export function Onboarding() {
           <div className="anim-rise text-center">
             <div className="mx-auto mb-8 w-fit"><Logo size={72} /></div>
             <p className="eyebrow">Welcome to</p>
-            <h1 className="mt-1 text-[40px] font-semibold tracking-tight">Kenledger</h1>
+            <h1 className="mt-1 text-[40px] font-semibold tracking-tight">Owlger</h1>
             <p className="mx-auto mt-3 max-w-[260px] text-[15px] text-muted">Your sheet is connected. Let’s set up your first account.</p>
             <div className="card mt-8 p-5 text-left">
               <label className="eyebrow" htmlFor="ob-name">What should we call you?</label>
@@ -105,7 +105,7 @@ export function Onboarding() {
             <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-pos-soft text-4xl">✓</div>
             <h1 className="mt-6 text-[32px] font-semibold tracking-tight">You're ready.</h1>
             <p className="mt-2 text-[15px] text-muted">Tap <b className="text-ink">+</b> any time to record an expense.</p>
-            <Button size="lg" className="mt-10 w-full" onClick={finish}>Open Kenledger</Button>
+            <Button size="lg" className="mt-10 w-full" onClick={finish}>Open Owlger</Button>
           </div>
         )}
       </div>

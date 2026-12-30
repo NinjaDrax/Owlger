@@ -1,11 +1,11 @@
 /**
- * Kenledger — Google Sheets backend
+ * Owlger — Google Sheets backend
  *
- * 1. Change SECRET below to your own phrase (you'll type it into Kenledger).
+ * 1. Change SECRET below to your own phrase (you'll type it into Owlger).
  * 2. Deploy → New deployment → Web app
  *      Execute as: Me
  *      Who has access: Anyone
- * 3. Copy the Web app URL into Kenledger.
+ * 3. Copy the Web app URL into Owlger.
  *
  * Updating from an older copy: paste this over the old code, Save, then
  * Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy (the URL stays the same).

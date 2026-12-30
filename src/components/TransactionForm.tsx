@@ -126,7 +126,7 @@ export function TransactionForm() {
   if (!activeAccounts.length) {
     return (
       <Sheet open onClose={closeTx} title="Add an account first">
-        <p className="py-2 text-sm text-muted">Kenledger needs at least one account to record money against.</p>
+        <p className="py-2 text-sm text-muted">Owlger needs at least one account to record money against.</p>
       </Sheet>
     )
   }

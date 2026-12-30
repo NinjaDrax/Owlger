@@ -62,8 +62,8 @@ export default defineConfig({
           injectRegister: false,
           includeAssets: ['favicon.png', 'logo.png', 'icons/*.png'],
           manifest: {
-            name: 'Kenledger',
-            short_name: 'Kenledger',
+            name: 'Owlger',
+            short_name: 'Owlger',
             description: 'A calm, private notebook for your money.',
             theme_color: '#174C3B',
             background_color: '#F5F2E9',
@@ -101,7 +101,7 @@ export default defineConfig({
               },
             ],
             // Take over as soon as a new version downloads. Otherwise it waits for
-            // every Kenledger tab to close, which on a phone can be never.
+            // every Owlger tab to close, which on a phone can be never.
             skipWaiting: true,
             clientsClaim: true,
           },

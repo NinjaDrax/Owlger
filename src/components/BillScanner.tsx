@@ -107,7 +107,7 @@ export default function BillScanner() {
   }
 
   if (!activeAccounts.length) {
-    return <Sheet open onClose={closeScan} title="Add an account first"><p className="py-2 text-sm text-muted">Kenledger needs at least one account to record a bill against.</p></Sheet>
+    return <Sheet open onClose={closeScan} title="Add an account first"><p className="py-2 text-sm text-muted">Owlger needs at least one account to record a bill against.</p></Sheet>
   }
 
   const roots = data.categories.filter((c) => c.type === 'expense' && !c.parentId)

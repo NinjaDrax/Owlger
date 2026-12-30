@@ -74,7 +74,7 @@ export function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" eyebrow={`Kenledger · Version ${APP_VERSION}`} />
+      <PageHeader title="Settings" eyebrow={`Owlger · Version ${APP_VERSION}`} />
 
       <Group title="Database">
         {demo ? (
@@ -190,7 +190,7 @@ export function Settings() {
       </Group>
 
       <Group title="Data">
-        <Action icon={<Download size={18} />} title="Export Backup" body="Download all Kenledger data (.json)" onClick={() => { exportBackup(data); notify('Backup downloaded') }} />
+        <Action icon={<Download size={18} />} title="Export Backup" body="Download all Owlger data (.json)" onClick={() => { exportBackup(data); notify('Backup downloaded') }} />
         <Action icon={<Upload size={18} />} title="Import Backup" body="Restore from a .json backup" onClick={() => fileRef.current?.click()} />
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
         <Action icon={<FileSpreadsheet size={18} />} title="Export CSV" body="Open in Google Sheets or Excel" onClick={() => { exportCSV(data); notify('CSV downloaded') }} disabled={!data.transactions.length} />
@@ -208,18 +208,18 @@ export function Settings() {
       {install.canInstall && (
         <button onClick={install.prompt} className="card mt-3 flex w-full items-center gap-3 p-4 text-left hover:brightness-[.99]">
           <Bubble size={40}><Smartphone size={18} className="text-primary" /></Bubble>
-          <span className="flex-1"><span className="block text-[15px] font-semibold">Install Kenledger</span><span className="text-[13px] text-muted">Add to your home screen</span></span>
+          <span className="flex-1"><span className="block text-[15px] font-semibold">Install Owlger</span><span className="text-[13px] text-muted">Add to your home screen</span></span>
         </button>
       )}
 
-      <p className="mt-8 text-center text-[12px] text-faint">Kenledger {APP_VERSION} · {data.transactions.length} transactions · {data.accounts.length} accounts</p>
+      <p className="mt-8 text-center text-[12px] text-faint">Owlger {APP_VERSION} · {data.transactions.length} transactions · {data.accounts.length} accounts</p>
 
       <Confirm open={!!pending} title="Replace your ledger?" danger={false}
         body={pending && <>This replaces everything in your database, including deleted accounts, with <b className="text-ink">{pending.accounts.length} accounts</b> and <b className="text-ink">{pending.transactions.length} transactions</b>.</>}
         confirmLabel="Replace" onCancel={() => setPending(null)}
         onConfirm={() => { replaceAll({ ...pending!, settings: { ...pending!.settings, onboarded: true } }); setPending(null); setShowSheet(false); notify('Imported. Wait for “Saved” before closing.') }} />
       <Confirm open={confirmDisconnect} title="Disconnect this device?" danger={false}
-        body="Kenledger will forget the secret phrase on this browser. Your database stays as it is, and you can reconnect any time."
+        body="Owlger will forget the secret phrase on this browser. Your database stays as it is, and you can reconnect any time."
         confirmLabel="Disconnect" onCancel={() => setConfirmDisconnect(false)} onConfirm={() => { setConfirmDisconnect(false); disconnect() }} />
       <Confirm open={confirmClear} title="Delete all data?" body="This also erases deleted accounts. It cannot be undone unless you have a backup." confirmLabel="Delete Everything"
         onCancel={() => setConfirmClear(false)} onConfirm={() => { clearAll(); setConfirmClear(false); window.location.hash = '#/' }} />

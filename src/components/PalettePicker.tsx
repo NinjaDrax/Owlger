@@ -243,7 +243,7 @@ function PaletteEditor({ initial, mode, onClose, onSave, onDelete }: {
           {error && <p role="alert" className="rounded-2xl bg-neg-soft px-4 py-2.5 text-sm font-medium text-neg">{error}</p>}
         </div>
       </Sheet>
-      <Confirm open={confirmDelete} title={`Delete ${initial?.name}?`} body="Kenledger switches back to its default colours if this palette is in use."
+      <Confirm open={confirmDelete} title={`Delete ${initial?.name}?`} body="Owlger switches back to its default colours if this palette is in use."
         confirmLabel="Delete" onCancel={() => setConfirmDelete(false)} onConfirm={() => initial && onDelete(initial.id)} />
     </>
   )
